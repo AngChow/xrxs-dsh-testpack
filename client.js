@@ -1,5 +1,6 @@
 /**
- * xrxs-dsh-testpack Client 半：在「插件」管理页本插件行注册「三端测试包」配置页（plugins.row.config）。
+ * xrxs-dsh-testpack Client 半：把「三端测试包」配置页放到 DSH 左上角
+ * （sidebar.panellist + main），不再挂在「插件」详情页里。
  * 三平台项目路径/构建参数表单 + 蒲公英 API key / 鸿蒙 P12 密码录入（只进凭据库，不回显）
  * + 一键体检（含鸿蒙 Profile 类型校验）。通过 /api/xrxs-testpack RPC 读写 host。
  */
@@ -228,23 +229,91 @@ window.__ModuleLoader__.load({
       )
     }
 
-    return {
-      inject: ['slots'],
-      apply(ctx) {
-        // 配置页挂在「插件」管理页本插件行的配置入口（key = 包名#行id），
-        // 不再占用 设置→内置插件 的横向 tab；summary 视图不渲染（行描述已有）。
-        // 配置表单直接内嵌在 bundle 详情页（官方 plugins.bundle.config 机制，
-        // 与 CUA/语音输入插件同款）：打开「插件 → 本插件」即可见，无需跳转。
-        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register(
-          { name: 'plugins.bundle.config', key: 'xrxs-dsh-testpack' },
-          (props) => props?.view === 'page' ? h(SettingsPage) : null,
-        ))
-        ctx.slots.inject('plugins.row.config', () =>
-          ctx.slots.register(
-            { name: 'plugins.row.config', key: 'xrxs-dsh-testpack#xrxs-testpack' },
-            (props) => (props && props.view === 'page') ? h(SettingsPage) : null,
+    /* ------------------------------------------------------------------ *
+     * 左上角入口：配置页挂在侧栏顶部（sidebar.panellist + main）
+     *
+     * 不再占用「插件」详情页的 plugins.bundle.config / plugins.row.config。
+     * `sidebar.panellist` 出一行图标，点一下把主区切成同一 id 的 `main` 面板；
+     * 图标只画字形，文字 / 宽度 / 悬停 / 选中态 / tooltip 全由 shell 按 label
+     * 渲染。Esc 或「返回对话」把主区切回会话。
+     * ------------------------------------------------------------------ */
+    const PANEL_ID = 'xrxs-dsh-testpack'
+    const PANEL_LABEL = '三端测试包'
+
+    function PanelGlyph(props) {
+      const size = props && typeof props.size === 'number' ? props.size : 18
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.8,
+        strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': 'true', focusable: 'false',
+      },
+        h('path', { d: 'M12 3 3.5 7.5v9L12 21l8.5-4.5v-9z' }),
+        h('path', { d: 'M3.5 7.5 12 12l8.5-4.5M12 12v9' }),
+      )
+    }
+
+    const PANEL_STYLE = `
+      .xtp-panel { box-sizing: border-box; height: 100%; min-height: 0; display: flex; flex-direction: column;
+        background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); }
+      .xtp-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+        padding: calc(18px + var(--dsh-frame-top-clearance, 0px)) clamp(20px, 4vw, 48px) 14px;
+        border-bottom: 1px solid var(--dsw-alias-border-l3); }
+      .xtp-panel-title { margin: 0; font-size: 15px; font-weight: 600; }
+      .xtp-panel-sub { margin: 4px 0 0; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+      .xtp-panel-close { flex: none; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px;
+        background: transparent; color: var(--dsw-alias-label-secondary); padding: 5px 12px;
+        font-size: 12px; cursor: pointer; }
+      .xtp-panel-close:hover { color: var(--dsw-alias-label-primary); }
+      .xtp-panel-body { flex: 1 1 auto; min-height: 0; overflow: auto;
+        padding: 18px clamp(20px, 4vw, 48px) 40px; }
+    `
+
+    function PanelPage({ onClose }) {
+      React.useEffect(() => {
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') return
+          event.stopPropagation()
+          onClose()
+        }
+        document.addEventListener('keydown', onKeyDown, true)
+        return () => document.removeEventListener('keydown', onKeyDown, true)
+      }, [onClose])
+
+      return h('section', { className: 'xtp-panel', 'aria-label': PANEL_LABEL },
+        h('style', null, PANEL_STYLE),
+        h('header', { className: 'xtp-panel-head' },
+          h('div', null,
+            h('h2', { className: 'xtp-panel-title' }, PANEL_LABEL),
+            h('p', { className: 'xtp-panel-sub' }, '三端项目路径、构建参数与蒲公英凭据；改完先「保存配置」再「一键体检」。'),
           ),
-        )
+          h('button', { className: 'xtp-panel-close', type: 'button', onClick: onClose }, '返回对话'),
+        ),
+        h('div', { className: 'xtp-panel-body' }, h(SettingsPage)),
+      )
+    }
+
+    return {
+      inject: ['slots', 'layout'],
+      apply(ctx) {
+        const layout = ctx.get('layout')
+        const closePanel = () => {
+          try { layout?.selectPanel(null) } catch { /* 主区已不在面板上 */ }
+        }
+
+        try {
+          ctx.slots.inject('sidebar.panellist', () => ctx.slots.register(
+            { name: 'sidebar.panellist', id: PANEL_ID, order: -90, label: PANEL_LABEL },
+            PanelGlyph,
+          ))
+          ctx.slots.inject('main', () => ctx.slots.register(
+            { name: 'main', key: PANEL_ID, label: () => PANEL_LABEL },
+            () => h(PanelPage, { onClose: closePanel }),
+          ))
+        } catch (error) {
+          // 注册失败只丢入口，不能让整个 renderer 的 boot 检查跟着失败。
+          console.error('[xrxs-dsh-testpack] 左上角入口注册失败:', error)
+        }
       },
     }
   },
