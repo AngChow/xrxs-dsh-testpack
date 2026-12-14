@@ -27,7 +27,7 @@ DeepSeek Harness（DSH）插件：**三端测试包一条龙** —— iOS / Andr
 
 ## 安装
 
-要求：macOS + DSH desktop/web profile（`engines.dsh >=0.2.0-rc.1 <0.3.0-0`）。
+要求：macOS + DSH desktop/web profile（`engines.dsh >=0.2.0-rc.1 <0.4.0-0`）。
 
 DSH **插件管理 → 添加插件** 选择本目录；或让 agent 执行 `plugin_manager install_bundle`。
 
