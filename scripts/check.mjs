@@ -16,7 +16,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 
 const jsFiles = ['index.js', 'client.js', 'lib/pgyer.js', 'lib/builders.js']
 const jsonFiles = ['package.json', 'locale/zh.json', 'locale/en.json']
-const required = [...jsFiles, ...jsonFiles, 'cordis.patch.yml', 'README.md', 'icon.svg']
+const required = [...jsFiles, ...jsonFiles, 'cordis.patch.yml', 'README.md', 'icon.png']
 
 for (const file of required) {
   if (!fs.existsSync(path.join(root, file))) throw new Error(`缺少文件：${file}`)
